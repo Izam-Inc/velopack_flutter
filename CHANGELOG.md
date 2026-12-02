@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.3.4-izam.0
+
+Izam fork of upstream 0.3.3 (IS-65275):
+
+* Fixed `checkAndDownloadUpdatesWithProgress` reporting progress only after the
+  download finished: the forwarding thread now starts before the download.
+* `updateAndRestart`, `updateAndExit` and `waitExitThenUpdate` reuse the update
+  already downloaded in this process instead of checking and downloading again.
+
 ## 0.3.3
 
 * Fixed the Rust build hook to skip builds when code assets are disabled

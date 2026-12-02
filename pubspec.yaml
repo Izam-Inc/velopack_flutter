@@ -1,7 +1,9 @@
 name: velopack_flutter
 description: "A flutter implementation of Velopack to enable easy distribution and auto-updates for flutter apps"
-version: 0.3.3
-repository: https://github.com/GigaDroid/velopack_flutter
+version: 0.3.4-izam.0
+publish_to: none
+# Izam fork of https://github.com/GigaDroid/velopack_flutter (MIT), IS-65275.
+repository: https://github.com/Izam-Inc/velopack_flutter
 homepage: https://velopack.io/
 platforms:
   linux:
@@ -13,10 +15,10 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  code_assets: ^1.0.0
+  code_assets: ^2.2.0
   flutter_rust_bridge: 2.11.1
-  hooks: ^1.0.3
-  native_toolchain_rust: ^1.0.3
+  hooks: ^2.2.0
+  native_toolchain_rust: ^1.1.1
   plugin_platform_interface: ^2.0.2
 dev_dependencies:
   ffi: ^2.1.0

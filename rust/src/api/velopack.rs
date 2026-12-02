@@ -1,5 +1,5 @@
 use std::sync::mpsc;
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 
 use anyhow::{bail, Result};
 use flutter_rust_bridge::frb;
@@ -21,6 +21,11 @@ struct VelopackConfig {
 }
 
 static VELOPACK_CONFIG: OnceLock<VelopackConfig> = OnceLock::new();
+
+/// Izam fork (IS-65275): the update downloaded by
+/// `check_and_download_updates_with_progress`, so applying it does not check
+/// and download again.
+static DOWNLOADED_UPDATE: Mutex<Option<UpdateInfo>> = Mutex::new(None);
 
 #[frb(init)]
 pub fn init_app() {
@@ -102,21 +107,39 @@ pub fn check_and_download_updates_with_progress(
 ) -> Result<Option<UpdateInfo>> {
     let um = get_update_manager(channel, allow_downgrade)?;
     if let UpdateCheck::UpdateAvailable(updates) = um.check_for_updates()? {
-        // Create a channel for progress messages
+        // Izam fork (IS-65275): forward progress while the download runs.
+        // Upstream started this thread after the blocking download returned,
+        // so Dart only saw progress once the download had finished.
         let (sx, rx) = mpsc::channel();
-
-        um.download_updates(&updates, Some(sx))?;
-
         std::thread::spawn(move || {
             while let Ok(progress) = rx.recv() {
                 let _ = progress_sink.add(progress);
             }
         });
 
-        Ok(Some(*updates))
+        um.download_updates(&updates, Some(sx))?;
+
+        let updates = *updates;
+        if let Ok(mut downloaded) = DOWNLOADED_UPDATE.lock() {
+            *downloaded = Some(updates.clone());
+        }
+        Ok(Some(updates))
     } else {
         Ok(None)
     }
+}
+
+/// Izam fork (IS-65275): reuse the update already downloaded in this process.
+fn downloaded_or_check_and_download(
+    channel: Option<String>,
+    allow_downgrade: Option<bool>,
+) -> Result<Option<UpdateInfo>> {
+    if let Ok(downloaded) = DOWNLOADED_UPDATE.lock() {
+        if let Some(updates) = downloaded.as_ref() {
+            return Ok(Some(updates.clone()));
+        }
+    }
+    check_and_download_updates(channel, allow_downgrade)
 }
 
 fn check_and_download_updates(
@@ -133,7 +156,7 @@ fn check_and_download_updates(
 }
 
 pub fn update_and_restart(channel: Option<String>, allow_downgrade: Option<bool>) -> Result<()> {
-    if let Some(updates) = check_and_download_updates(channel.clone(), allow_downgrade)? {
+    if let Some(updates) = downloaded_or_check_and_download(channel.clone(), allow_downgrade)? {
         let um = get_update_manager(channel, allow_downgrade)?;
         um.apply_updates_and_restart(&updates)?;
     }
@@ -141,7 +164,7 @@ pub fn update_and_restart(channel: Option<String>, allow_downgrade: Option<bool>
 }
 
 pub fn update_and_exit(channel: Option<String>, allow_downgrade: Option<bool>) -> Result<()> {
-    if let Some(updates) = check_and_download_updates(channel.clone(), allow_downgrade)? {
+    if let Some(updates) = downloaded_or_check_and_download(channel.clone(), allow_downgrade)? {
         let um = get_update_manager(channel, allow_downgrade)?;
         um.apply_updates_and_exit(&updates)?;
     }
@@ -154,7 +177,7 @@ pub fn wait_exit_then_update(
     channel: Option<String>,
     allow_downgrade: Option<bool>,
 ) -> Result<()> {
-    if let Some(updates) = check_and_download_updates(channel.clone(), allow_downgrade)? {
+    if let Some(updates) = downloaded_or_check_and_download(channel.clone(), allow_downgrade)? {
         let um = get_update_manager(channel, allow_downgrade)?;
         um.wait_exit_then_apply_updates(&updates, silent, restart, [""])?;
     }
