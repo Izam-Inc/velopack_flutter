@@ -21,7 +21,10 @@ Future<void> initializeVelopack({
   String? channel,
   bool allowDowngrade = false,
 }) async {
-  await VelopackRustLib.init();
+  // Apps init the bridge at startup (Velopack hooks) and set the URL later.
+  if (!VelopackRustLib.instance.initialized) {
+    await VelopackRustLib.init();
+  }
   await velopack_api.initVelopack(
     url: url,
     channel: channel,

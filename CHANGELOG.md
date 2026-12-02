@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.4-izam.1
+
+* `initializeVelopack` no longer throws when `VelopackRustLib.init()` already ran (for
+  example at app startup to handle Velopack hooks); it only sets the update source.
+
 ## 0.3.4-izam.0
 
 Izam fork of upstream 0.3.3 (IS-65275):
